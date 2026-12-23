@@ -1,0 +1,1 @@
+Upload your shared PDF files into this books/ folder on GitHub, then list them in books.json.
