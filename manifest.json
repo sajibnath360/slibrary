@@ -1,7 +1,7 @@
 {
   "name": "SLibrary",
   "short_name": "SLibrary",
-  "description": "3D Flipbook PDF Book Reader with Auto Cover Pages",
+  "description": "3D Flipbook PDF Book Reader with Shared Library & Auto Cover Pages",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "portrait",

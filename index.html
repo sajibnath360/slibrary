@@ -153,6 +153,32 @@
       font-size: 0.82rem;
       margin-bottom: 18px;
     }
+    .section-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin: 18px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-label:first-of-type { margin-top: 0; }
+    .section-pill {
+      font-size: 0.62rem;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      letter-spacing: 0.04em;
+    }
+    .section-pill.local {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.3);
+    }
 
     .books-grid {
       display: grid;
@@ -192,6 +218,9 @@
       border-bottom: 1px solid var(--border);
       overflow: hidden;
     }
+    .book-cover.shared {
+      background: linear-gradient(155deg, #0d2e28 0%, #091c22 55%, #07101d 100%);
+    }
     .book-cover::before {
       content: '';
       position: absolute;
@@ -230,6 +259,11 @@
       color: #bae6fd;
       border: 1px solid rgba(56, 189, 248, 0.4);
       backdrop-filter: blur(4px);
+    }
+    .cover-badge.shared {
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.45);
     }
     .cover-title {
       font-family: 'Playfair Display', serif;
@@ -278,13 +312,13 @@
       border: 1.5px dashed rgba(56, 189, 248, 0.35);
       background: rgba(56, 189, 248, 0.04);
       border-radius: 16px;
-      padding: 36px 20px;
+      padding: 28px 18px;
       text-align: center;
       color: var(--text-muted);
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       line-height: 1.6;
     }
-    .empty-state strong { color: var(--text); display: block; margin-bottom: 6px; font-size: 1rem; }
+    .empty-state strong { color: var(--text); display: block; margin-bottom: 4px; font-size: 0.96rem; }
 
     .fab {
       position: fixed;
@@ -412,7 +446,6 @@
       transform-origin: center center;
     }
 
-    /* Auto-generated Hardcover Page 1 inside Flipbook */
     .page-sheet {
       background: #ffffff;
       overflow: hidden;
@@ -428,6 +461,9 @@
       justify-content: space-between;
       padding: 36px 26px;
       text-align: center;
+    }
+    .page-sheet.auto-cover.shared {
+      background: linear-gradient(155deg, #0d2e28 0%, #091c22 55%, #07101d 100%);
     }
     .page-sheet.auto-cover::before {
       content: '';
@@ -566,8 +602,15 @@
 
     <div class="shelf-scroll">
       <div class="shelf-heading">My Bookshelf</div>
-      <div class="shelf-sub">Every imported PDF automatically gets a hardcover cover page and opens in 3D book mode.</div>
-      <div class="books-grid" id="booksGrid"></div>
+      <div class="shelf-sub">Shared books load automatically for everyone. You can also import private PDFs on this device.</div>
+
+      <div id="sharedSection" style="display:none;">
+        <div class="section-label">Shared Library <span class="section-pill">GitHub Pages</span></div>
+        <div class="books-grid" id="sharedGrid"></div>
+      </div>
+
+      <div class="section-label">My Device <span class="section-pill local">Private</span></div>
+      <div class="books-grid" id="localGrid"></div>
     </div>
 
     <button class="fab" id="fabAddBtn">＋ Import PDF</button>
@@ -692,7 +735,9 @@
 
     const shelfScreen = document.getElementById('shelfScreen');
     const readerScreen = document.getElementById('readerScreen');
-    const booksGrid = document.getElementById('booksGrid');
+    const sharedSection = document.getElementById('sharedSection');
+    const sharedGrid = document.getElementById('sharedGrid');
+    const localGrid = document.getElementById('localGrid');
     const loader = document.getElementById('loader');
     const loaderText = document.getElementById('loaderText');
     const pageSlider = document.getElementById('pageSlider');
@@ -717,23 +762,69 @@
       document.getElementById('zoomLabel').textContent = Math.round(zoomLevel * 100) + '%';
     }
 
-    async function renderShelf() {
-      const books = await getBooks();
-      booksGrid.innerHTML = '';
+    // Load shared books from books.json on GitHub Pages
+    async function loadSharedBooks() {
+      try {
+        const res = await fetch('./books.json?v=' + Date.now());
+        if (!res.ok) return [];
+        const list = await res.json();
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
 
-      if (!books.length) {
+    async function renderShelf() {
+      const [sharedBooks, localBooks] = await Promise.all([loadSharedBooks(), getBooks()]);
+
+      // 1. Render Shared Library (from GitHub books.json + books/ folder)
+      sharedGrid.innerHTML = '';
+      if (sharedBooks.length > 0) {
+        sharedSection.style.display = 'block';
+        sharedBooks.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'book-card';
+          const title = item.title || item.file.split('/').pop().replace(/\.pdf$/i, '');
+          const coverImg = item.cover ? `<img class="cover-thumb" src="${item.cover}" alt="${title}" />` : '';
+          card.innerHTML = `
+            <div class="book-cover shared">
+              ${coverImg}
+              <div class="cover-overlay">
+                <div class="cover-badge shared">Shared · PDF</div>
+                <div>
+                  <div class="cover-title">${title}</div>
+                  <div class="cover-meta">
+                    <span>${item.pages ? item.pages + ' pages' : 'Tap to read'}</span>
+                    <span>Live</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="book-info">
+              <h3 title="${title}">${title}</h3>
+            </div>
+          `;
+          card.onclick = () => openSharedBook(item, title);
+          sharedGrid.appendChild(card);
+        });
+      } else {
+        sharedSection.style.display = 'none';
+      }
+
+      // 2. Render Local Device Library (IndexedDB)
+      localGrid.innerHTML = '';
+      if (!localBooks.length) {
         const empty = document.createElement('div');
         empty.className = 'empty-state';
         empty.innerHTML = `
-          <strong>Your SLibrary is empty</strong>
-          Tap <b>＋ Import PDF</b> to add your first PDF book.<br/>
-          It will automatically generate a hardcover cover page and open in 3D flipbook mode.
+          <strong>No private PDFs on this device</strong>
+          Tap <b>＋ Import PDF</b> to read a PDF privately in 3D flipbook mode.
         `;
-        booksGrid.appendChild(empty);
+        localGrid.appendChild(empty);
         return;
       }
 
-      books.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)).forEach(book => {
+      localBooks.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)).forEach(book => {
         const card = document.createElement('div');
         card.className = 'book-card';
         card.innerHTML = `
@@ -760,9 +851,44 @@
           await removeBook(book.id);
           renderShelf();
         };
-        card.onclick = () => openBookReader(book);
-        booksGrid.appendChild(card);
+        card.onclick = () => openBookReader(book, false);
+        localGrid.appendChild(card);
       });
+    }
+
+    async function openSharedBook(item, title) {
+      showLoader('Downloading shared book...');
+      try {
+        const res = await fetch(item.file);
+        if (!res.ok) throw new Error(`File not found: ${item.file}`);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const pdf = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
+
+        let cover = item.cover || null;
+        if (!cover) {
+          try {
+            const p1 = await pdf.getPage(1);
+            const vp = p1.getViewport({ scale: 0.7 });
+            const c = document.createElement('canvas');
+            c.width = vp.width;
+            c.height = vp.height;
+            await p1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            cover = c.toDataURL('image/jpeg', 0.82);
+          } catch (e) {}
+        }
+
+        const book = {
+          id: 'shared-' + item.file,
+          title,
+          pages: pdf.numPages,
+          cover,
+          data: buf
+        };
+        await openBookReader(book, true);
+      } catch (err) {
+        hideLoader();
+        alert('Could not load shared PDF: ' + err.message);
+      }
     }
 
     async function renderPdfPage(pdfPageNum) {
@@ -785,7 +911,6 @@
     }
 
     function preloadAround(flipIndex0) {
-      // Flip index 0 is the auto-generated hardcover page; PDF page 1 is flip index 1
       const pdfPage = flipIndex0;
       for (const n of [pdfPage, pdfPage + 1, pdfPage - 1, pdfPage + 2]) {
         renderPdfPage(n);
@@ -802,7 +927,7 @@
       document.getElementById('flipbook-container').innerHTML = '<div id="flipbook"></div>';
     }
 
-    async function openBookReader(book) {
+    async function openBookReader(book, isShared = false) {
       showLoader('Opening in SLibrary...');
       destroyBook();
 
@@ -815,7 +940,7 @@
 
       currentPdf = await pdfjsLib.getDocument({ data: book.data.slice(0) }).promise;
       const pdfPages = currentPdf.numPages;
-      totalFlipPages = pdfPages + 1; // +1 for the auto-generated hardcover Page 1
+      totalFlipPages = pdfPages + 1;
 
       const p1 = await currentPdf.getPage(1);
       const vp1 = p1.getViewport({ scale: 1 });
@@ -835,14 +960,13 @@
 
       const fb = document.getElementById('flipbook');
 
-      // PAGE 1: Automatically Generated Hardcover Cover Page
       const coverEl = document.createElement('div');
-      coverEl.className = 'page-sheet auto-cover';
+      coverEl.className = 'page-sheet auto-cover' + (isShared ? ' shared' : '');
       coverEl.style.width = bookW + 'px';
       coverEl.style.height = bookH + 'px';
       coverEl.innerHTML = `
         <div class="auto-cover-inner">
-          <div class="auto-cover-badge">SLibrary Edition</div>
+          <div class="auto-cover-badge">${isShared ? 'Shared Library Edition' : 'SLibrary Edition'}</div>
           ${book.cover ? `<img class="auto-cover-thumb" src="${book.cover}" alt="${book.title}" />` : ''}
           <div class="auto-cover-title">${book.title}</div>
           <div class="auto-cover-footer">
@@ -853,7 +977,6 @@
       `;
       fb.appendChild(coverEl);
 
-      // PAGES 2..N+1: Raw Scanned PDF Pages
       for (let i = 1; i <= pdfPages; i++) {
         const div = document.createElement('div');
         div.className = 'page-sheet';
@@ -893,7 +1016,6 @@
       pageJumpInput.value = 1;
       totalPagesLabel.textContent = totalFlipPages;
 
-      // Preload first two raw PDF pages behind the cover
       renderPdfPage(1);
       renderPdfPage(2);
       hideLoader();
@@ -928,14 +1050,13 @@
         await saveBook(book);
         await renderShelf();
         hideLoader();
-        openBookReader(book);
+        openBookReader(book, false);
       } catch (err) {
         hideLoader();
         alert('Could not open PDF: ' + err.message);
       }
     }
 
-    // Tap center to toggle reader HUD
     document.getElementById('stageWrap').addEventListener('click', (e) => {
       const w = window.innerWidth;
       if (e.clientX > w * 0.25 && e.clientX < w * 0.75) {
